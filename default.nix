@@ -5,12 +5,12 @@
 }:
 buildGoModule rec {
   pname = "hyprstfu";
-  version = "1.2.6";
+  version = "1.2.7";
   src = fetchFromGitHub {
     owner = "luisnquin";
     repo = pname;
     rev = "v${version}";
-    hash = "sha256-9brVWU+KrGUBkIMNt0V/QCY/ft78wQX5o5+Yzn+vps4=";
+    hash = "sha256-8odAfoRvTRFyhjBQsvk00DhIXArZY30iMkfz8Rc1H84=";
   };
 
   ldflags = ["-X main.version=v${version}"];
