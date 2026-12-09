@@ -136,7 +136,7 @@ func muteSinkInputsOf(paClient *pulseaudio.Client, pids map[int]bool) error {
 
 	for _, input := range inputs {
 		pid, err := strconv.Atoi(input.PropList[PROCESS_ID_PROPERTY_KEY])
-		if err != nil || !hasAncestorIn(pid, parents, pids) {
+		if err != nil || input.Corked || !hasAncestorIn(pid, parents, pids) {
 			continue
 		}
 

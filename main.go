@@ -18,7 +18,7 @@ import (
 	"github.com/luisnquin/pulseaudio"
 )
 
-const version = "unknown"
+var version = "unknown"
 
 func main() {
 	debug, showVersion, unmuteAll, muteAll := false, false, false, false
@@ -29,7 +29,7 @@ func main() {
 		flag.PrintDefaults()
 	}
 	flag.BoolVar(&unmuteAll, "unmute-all", false, "Unmute all pulseaudio sinks(reverts any previous change)")
-	flag.BoolVar(&muteAll, "mute-all", false, "Mute the sink inputs of every Hyprland client")
+	flag.BoolVar(&muteAll, "mute-all", false, "Mute the sink inputs of every Hyprland client that is playing audio")
 	flag.StringVar(&volumeStr, "volume", "", "Adjust volume (e.g., '5+', '10-')")
 	flag.BoolVar(&showVersion, "version", false, "Print the program version")
 	flag.BoolVar(&debug, "debug", false, "Send debug logs to stderr")
