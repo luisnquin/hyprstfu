@@ -1,10 +1,12 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
+	"net"
 	"os"
 	"path"
 	"regexp"
@@ -19,7 +21,7 @@ import (
 const version = "unknown"
 
 func main() {
-	debug, showVersion, unmuteAll := false, false, false
+	debug, showVersion, unmuteAll, muteAll := false, false, false, false
 	var volumeStr string
 
 	flag.Usage = func() {
@@ -27,6 +29,7 @@ func main() {
 		flag.PrintDefaults()
 	}
 	flag.BoolVar(&unmuteAll, "unmute-all", false, "Unmute all pulseaudio sinks(reverts any previous change)")
+	flag.BoolVar(&muteAll, "mute-all", false, "Mute the sink inputs of every Hyprland client")
 	flag.StringVar(&volumeStr, "volume", "", "Adjust volume (e.g., '5+', '10-')")
 	flag.BoolVar(&showVersion, "version", false, "Print the program version")
 	flag.BoolVar(&debug, "debug", false, "Send debug logs to stderr")
@@ -73,6 +76,20 @@ func main() {
 		log.Info().Msg("the goal now is to unmute every sink input")
 		if err := unmuteSinkInputs(paClient); err != nil {
 			log.Err(err).Msg("cannot unmute sink inputs...")
+			lw.Close()
+			log.Pretty.Error1(err.Error())
+		}
+	} else if muteAll {
+		log.Info().Msg("the goal now is to mute every Hyprland client")
+		pids, err := hyprClientPids()
+		if err != nil {
+			log.Err(err).Msg("couldn't get Hyprland clients...")
+			lw.Close()
+			log.Pretty.Error1("couldn't get Hyprland clients")
+		}
+
+		if err := muteSinkInputsOf(paClient, pids); err != nil {
+			log.Err(err).Msg("cannot mute sink inputs...")
 			lw.Close()
 			log.Pretty.Error1(err.Error())
 		}
@@ -123,6 +140,35 @@ func performActiveWindowAction(lw io.WriteCloser, action func(int) error, errMsg
 			log.Pretty.Error1(fmt.Sprintf("%s :(", errMsg))
 		}
 	}
+}
+
+// The IPC library's Client type no longer matches Hyprland's JSON, so only the pids are decoded.
+func hyprClientPids() (map[int]bool, error) {
+	sock := path.Join(os.Getenv("XDG_RUNTIME_DIR"), "hypr", os.Getenv(SIGNATURE_ENV_KEY), ".socket.sock")
+
+	conn, err := net.Dial("unix", sock)
+	if err != nil {
+		return nil, err
+	}
+	defer conn.Close()
+
+	if _, err := conn.Write([]byte("j/clients")); err != nil {
+		return nil, err
+	}
+
+	var clients []struct {
+		Pid int `json:"pid"`
+	}
+	if err := json.NewDecoder(conn).Decode(&clients); err != nil {
+		return nil, err
+	}
+
+	pids := make(map[int]bool, len(clients))
+	for _, client := range clients {
+		pids[client.Pid] = true
+	}
+
+	return pids, nil
 }
 
 func getLogsWriter() (io.WriteCloser, error) {

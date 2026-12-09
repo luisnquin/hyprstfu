@@ -117,3 +117,46 @@ func adjustSinkInputVolume(paClient *pulseaudio.Client, pid int, vc *VolumeChang
 		return nil
 	})
 }
+
+func muteSinkInputsOf(paClient *pulseaudio.Client, pids map[int]bool) error {
+	inputs, err := paClient.SinkInputs()
+	if err != nil {
+		return fmt.Errorf("unable to get pulseaudio sink: %w", err)
+	}
+
+	processes, err := ps.Processes()
+	if err != nil {
+		return err
+	}
+
+	parents := make(map[int]int, len(processes))
+	for _, process := range processes {
+		parents[process.Pid()] = process.PPid()
+	}
+
+	for _, input := range inputs {
+		pid, err := strconv.Atoi(input.PropList[PROCESS_ID_PROPERTY_KEY])
+		if err != nil || !hasAncestorIn(pid, parents, pids) {
+			continue
+		}
+
+		log.Trace().Any("sink_input", input).Msg("muting sink input...")
+
+		if err := input.SetMute(true); err != nil {
+			return fmt.Errorf("unable to mute pulseaudio input '%s'(%d)': %w", input.Name, input.Index, err)
+		}
+	}
+
+	return nil
+}
+
+func hasAncestorIn(pid int, parents map[int]int, pids map[int]bool) bool {
+	for seen := 0; pid > 1 && seen < len(parents); seen++ {
+		if pids[pid] {
+			return true
+		}
+		pid = parents[pid]
+	}
+
+	return false
+}
